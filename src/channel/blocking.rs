@@ -3,7 +3,7 @@ use crate::block_on;
 use alloc::vec::Vec;
 
 /// These methods are only available if you enable the `blocking` feature.
-impl<T: Unpin> Receiver<T> {
+impl<T: Send + Unpin> Receiver<T> {
     /// Receives one item, blocking.
     pub fn recv_blocking(&mut self) -> Result<T, Closed> {
         block_on(self.recv())

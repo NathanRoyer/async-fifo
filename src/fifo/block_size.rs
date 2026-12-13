@@ -26,7 +26,7 @@ impl<const L: usize, const F: usize> BlockSize<L, F> {
         Fifo::default()
     }
 
-    pub fn arc_fifo<T: 'static>() -> Arc<dyn FifoApi<T>> {
+    pub fn arc_fifo<T: Send + 'static>() -> Arc<dyn FifoApi<T>> {
         Arc::new(Self::fifo())
     }
 }

@@ -40,6 +40,6 @@ mod async_read;
 pub mod oneshot;
 
 /// Creates a channel with the default block size
-pub fn new<T: 'static>() -> (Sender<T>, Receiver<T>) {
+pub fn new<T: Send + 'static>() -> (Sender<T>, Receiver<T>) {
     DefaultBlockSize::channel()
 }

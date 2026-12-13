@@ -26,7 +26,7 @@ pub trait RecvStorage<T>: FillStorage<T> + Default {}
 /// storage using its implementation of `Default`.
 ///
 /// This future is safely cancellable.
-pub struct Recv<'a, S: RecvStorage<T>, T> {
+pub struct Recv<'a, S: RecvStorage<T>, T: Send> {
     receiver: &'a mut Receiver<T>,
     storage: Option<S>,
 }
@@ -37,7 +37,7 @@ pub struct Recv<'a, S: RecvStorage<T>, T> {
 /// storage object that you must provide.
 ///
 /// This future is safely cancellable.
-pub struct Fill<'a, S: FillStorage<T>, T> {
+pub struct Fill<'a, S: FillStorage<T>, T: Send> {
     receiver: &'a mut Receiver<T>,
     storage: S,
 }
@@ -54,7 +54,7 @@ pub type FillExact<'a, T> = Fill<'a, &'a mut [T], T>;
 /// Future for Fifo consumption of `N` items
 pub type FillMany<'a, T> = Fill<'a, &'a mut Vec<T>, T>;
 
-impl<T: Unpin> Receiver<T> {
+impl<T: Send + Unpin> Receiver<T> {
     /// Receives some items into custom storage, asynchronously.
     pub fn into_recv<S: RecvStorage<T>>(&mut self) -> Recv<'_, S, T> {
         Recv {
@@ -72,7 +72,7 @@ impl<T: Unpin> Receiver<T> {
     }
 }
 
-pub(super) fn set_waker_check_no_prod<T: Unpin>(
+pub(super) fn set_waker_check_no_prod<T: Send + Unpin>(
     cx: &mut Context<'_>,
     receiver: &mut Receiver<T>,
 ) -> bool {
@@ -92,7 +92,7 @@ pub(super) fn set_waker_check_no_prod<T: Unpin>(
     receiver.no_senders()
 }
 
-impl<'a, S: RecvStorage<T>, T: Unpin> Future for Recv<'a, S, T> {
+impl<'a, S: RecvStorage<T>, T: Send + Unpin> Future for Recv<'a, S, T> {
     type Output = Result<S::Output, Closed>;
 
     fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
@@ -126,7 +126,7 @@ impl<'a, S: RecvStorage<T>, T: Unpin> Future for Recv<'a, S, T> {
     }
 }
 
-impl<'a, T: Unpin, S: FillStorage<T>> Future for Fill<'a, S, T> {
+impl<'a, T: Send + Unpin, S: FillStorage<T>> Future for Fill<'a, S, T> {
     type Output = Result<usize, Closed>;
 
     fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
@@ -154,5 +154,5 @@ impl<'a, T: Unpin, S: FillStorage<T>> Future for Fill<'a, S, T> {
     }
 }
 
-impl<T: Unpin, S: Storage<T> + Unpin> FillStorage<T> for S {}
-impl<T: Unpin, S: FillStorage<T> + Default> RecvStorage<T> for S {}
+impl<T: Send + Unpin, S: Storage<T> + Unpin> FillStorage<T> for S {}
+impl<T: Send + Unpin, S: FillStorage<T> + Default> RecvStorage<T> for S {}

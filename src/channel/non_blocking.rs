@@ -46,12 +46,12 @@ use crate::fifo::{FifoApi, Storage, TmpArray, BlockSize};
 /// assert_eq!(rx.try_recv_array(), Some(expected));
 /// assert_eq!(rx.try_recv(), None);
 /// ```
-pub struct Producer<T> {
+pub struct Producer<T: Send> {
     fifo: Arc<dyn FifoApi<T>>,
     num_prod: Arc<AtomicUsize>,
 }
 
-impl<T> Clone for Producer<T> {
+impl<T: Send> Clone for Producer<T> {
     fn clone(&self) -> Self {
         self.num_prod.fetch_add(1, SeqCst);
         Self {
@@ -61,13 +61,13 @@ impl<T> Clone for Producer<T> {
     }
 }
 
-impl<T> Drop for Producer<T> {
+impl<T: Send> Drop for Producer<T> {
     fn drop(&mut self) {
         self.num_prod.fetch_sub(1, SeqCst);
     }
 }
 
-impl<T> Producer<T> {
+impl<T: Send> Producer<T> {
     /// Sends a batch of items in the channel, atomically.
     ///
     /// This operation is non-blocking and always succeeds immediately.
@@ -101,12 +101,12 @@ impl<T> Producer<T> {
 ///
 /// Items are pulled in the exact same order as they were pushed.
 #[derive(Clone)]
-pub struct Consumer<T> {
+pub struct Consumer<T: Send> {
     fifo: Arc<dyn FifoApi<T>>,
     num_prod: Arc<AtomicUsize>,
 }
 
-impl<T> Consumer<T> {
+impl<T: Send> Consumer<T> {
     /// Returns true if all producers have been dropped
     ///
     /// # Example
@@ -223,7 +223,7 @@ impl<T> Consumer<T> {
 }
 
 impl<const L: usize, const F: usize> BlockSize<L, F> {
-    pub fn non_blocking<T: 'static>() -> (Producer<T>, Consumer<T>) {
+    pub fn non_blocking<T: Send + 'static>() -> (Producer<T>, Consumer<T>) {
         let fifo = Self::arc_fifo();
         let num_prod = Arc::new(AtomicUsize::new(1));
 

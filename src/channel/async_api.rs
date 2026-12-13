@@ -9,13 +9,13 @@ use super::non_blocking::{Producer, Consumer};
 use super::future::{RecvOne, RecvArray, FillMany, FillExact};
 
 /// Asynchronous FIFO sender
-pub struct Sender<T> {
+pub struct Sender<T: Send> {
     producer: Option<Producer<T>>,
     subscribers: Subscribers,
 }
 
 // I don't understand why deriving requires T: Clone
-impl<T> Clone for Sender<T> {
+impl<T: Send> Clone for Sender<T> {
     fn clone(&self) -> Self {
         Self {
             producer: self.producer.clone(),
@@ -24,7 +24,7 @@ impl<T> Clone for Sender<T> {
     }
 }
 
-impl<T> Sender<T> {
+impl<T: Send> Sender<T> {
     #[doc(hidden)]
     /// This `send_iter` variant returns the number of woken-up receivers
     pub fn send_iter_2<I>(&self, into_iter: I) -> usize
@@ -57,7 +57,7 @@ impl<T> Sender<T> {
     }
 }
 
-impl<T> Drop for Sender<T> {
+impl<T: Send> Drop for Sender<T> {
     fn drop(&mut self) {
         drop(self.producer.take());
         self.subscribers.notify_all();
@@ -66,13 +66,13 @@ impl<T> Drop for Sender<T> {
 
 /// Asynchronous FIFO receiver
 #[derive(Clone)]
-pub struct Receiver<T> {
+pub struct Receiver<T: Send> {
     consumer: Consumer<T>,
     subscribers: Subscribers,
     pub(super) last_wake_count: Option<usize>,
 }
 
-impl<T> Deref for Receiver<T> {
+impl<T: Send> Deref for Receiver<T> {
     type Target = Consumer<T>;
 
     fn deref(&self) -> &Consumer<T> {
@@ -80,13 +80,13 @@ impl<T> Deref for Receiver<T> {
     }
 }
 
-impl<T> Receiver<T> {
+impl<T: Send> Receiver<T> {
     pub(super) fn subscribers(&self) -> &Subscribers {
         &self.subscribers
     }
 }
 
-impl<T: Unpin> Receiver<T> {
+impl<T: Send + Unpin> Receiver<T> {
     /// Returns true if all senders have been dropped
     ///
     /// # Example
@@ -207,7 +207,7 @@ impl<T: Unpin> Receiver<T> {
 }
 
 impl<const L: usize, const F: usize> BlockSize<L, F> {
-    pub fn channel<T: 'static>() -> (Sender<T>, Receiver<T>) {
+    pub fn channel<T: Send + 'static>() -> (Sender<T>, Receiver<T>) {
         let (producer, consumer) = Self::non_blocking();
 
         let subscribers = Subscribers::default();

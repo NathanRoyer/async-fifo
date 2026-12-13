@@ -194,11 +194,11 @@ impl<const L: usize, const F: usize, T> Fifo<L, F, T> {
     }
 }
 
-unsafe impl<const L: usize, const F: usize, T> Send for Fifo<L, F, T> {}
-unsafe impl<const L: usize, const F: usize, T> Sync for Fifo<L, F, T> {}
+unsafe impl<const L: usize, const F: usize, T: Send> Send for Fifo<L, F, T> {}
+unsafe impl<const L: usize, const F: usize, T: Send> Sync for Fifo<L, F, T> {}
 
 /// Dyn-Compatible subset of [`Fifo`] methods
-pub trait FifoApi<T>: Send + Sync {
+pub trait FifoApi<T: Send>: Send + Sync {
     fn push(&self, iter: &mut dyn ExactSizeIterator<Item = T>);
     fn pull(&self, storage: &mut dyn InternalStorageApi<T>) -> usize;
     fn iter(&self) -> PullIter<'_, T>;
@@ -208,7 +208,7 @@ pub trait FifoApi<T>: Send + Sync {
     fn iter_drop(&self);
 }
 
-impl<const L: usize, const F: usize, T> FifoApi<T> for Fifo<L, F, T> {
+impl<const L: usize, const F: usize, T: Send> FifoApi<T> for Fifo<L, F, T> {
     /// Inserts all the items from an iterator into the FIFO, atomically
     ///
     /// The order of the items is preserved, and they will be inserted
@@ -400,13 +400,13 @@ impl<const L: usize, const F: usize, T> FifoApi<T> for Fifo<L, F, T> {
     }
 }
 
-pub struct PullIter<'a, T> {
+pub struct PullIter<'a, T: Send> {
     fifo: &'a dyn FifoApi<T>,
     i: usize,
     remaining: usize,
 }
 
-impl<'a, T> Iterator for PullIter<'a, T> {
+impl<'a, T: Send> Iterator for PullIter<'a, T> {
     type Item = T;
 
     fn next(&mut self) -> Option<Self::Item> {
@@ -424,9 +424,9 @@ impl<'a, T> Iterator for PullIter<'a, T> {
     }
 }
 
-impl<'a, T> ExactSizeIterator for PullIter<'a, T> {}
+impl<'a, T: Send> ExactSizeIterator for PullIter<'a, T> {}
 
-impl<'a, T> Drop for PullIter<'a, T> {
+impl<'a, T: Send> Drop for PullIter<'a, T> {
     fn drop(&mut self) {
         // consume remaining items
         let _ = self.count();
